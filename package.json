@@ -1,0 +1,20 @@
+{
+  "name": "statesync-web",
+  "version": "1.0.0",
+  "description": "StateSync Web (SNH-WD-01): Websites That Resume Themselves — Cross-device operational state reconstruction, offline resilience, and conflict resolution.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:seed": "node db/seed.js",
+    "test": "node --test tests/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StateSync Web — Websites That Resume Themselves</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-logo">S</div>
+      <div>
+        <div class="brand-title">
+          StateSync Studio
+          <span id="revBadge" class="badge badge-rev">Rev #1</span>
+        </div>
+        <div class="brand-sub" id="workspaceSubtitle">Q4 Revenue Ops Dashboard · demo-q4-ops</div>
+      </div>
+    </div>
+
+    <div class="toolbar-controls">
+      <div class="control-pill">
+        <label for="deviceSelect">Device</label>
+        <select id="deviceSelect">
+          <option value="laptop-a">Laptop A (Workstation)</option>
+          <option value="tablet-b">Tablet B (Field iPad)</option>
+          <option value="desktop-c">Desktop C (Reviewer)</option>
+        </select>
+        <button type="button" id="openSecondDeviceBtn" class="btn btn-ghost btn-xs" title="Open Tablet B in a second window to test real cross-device sync">
+          + Open Tablet B Tab
+        </button>
+      </div>
+
+      <div class="control-pill">
+        <label for="userSelect">User</label>
+        <select id="userSelect">
+          <option value="alice">Alice Chen</option>
+          <option value="bob">Bob Patel</option>
+        </select>
+        <select id="roleSelect" title="Simulate workspace permission change">
+          <option value="owner">owner</option>
+          <option value="editor">editor</option>
+          <option value="viewer">viewer (read-only)</option>
+        </select>
+        <span id="roleBadge" class="badge badge-role">owner</span>
+      </div>
+
+      <div id="connStatusPill" class="conn-pill online">
+        <span class="dot"></span>
+        <span id="connStatusText">Online · WS Synced</span>
+      </div>
+
+      <div class="chaos-group">
+        <button type="button" id="toggleOfflineBtn" class="btn btn-warn btn-sm">Go Offline</button>
+        <button type="button" id="simulateCrashBtn" class="btn btn-danger btn-sm">Simulate Crash</button>
+        <button type="button" id="resetDemoBtn" class="btn btn-ghost btn-sm">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="resumeBanner" class="resume-banner hidden" role="status">
+    <div class="resume-banner-body">
+      <div class="resume-title">Session Reconstructed Automatically</div>
+      <div id="resumeBannerText" class="resume-desc"></div>
+    </div>
+    <div class="resume-actions">
+      <button type="button" id="jumpRestoreBtn" class="btn btn-primary btn-sm">Restore Exact Scroll &amp; Focus</button>
+      <button type="button" id="dismissBannerBtn" class="btn btn-ghost btn-sm">Dismiss</button>
+    </div>
+  </section>
+
+  <section id="permissionNotice" class="permission-notice hidden">
+    <strong>Read-Only Permission (Viewer):</strong> Editing, publishing, and conflict resolution are disabled for this user while reconstructed draft state remains inspectable.
+  </section>
+
+  <nav id="workflowStepper" class="workflow-bar" aria-label="Dashboard workflow stages">
+    <button type="button" class="stage-step" data-stage="1">
+      <span class="step-num">1</span>
+      <span>Data &amp; Permissions</span>
+    </button>
+    <button type="button" class="stage-step" data-stage="2">
+      <span class="step-num">2</span>
+      <span>Canvas &amp; Widgets</span>
+    </button>
+    <button type="button" class="stage-step" data-stage="3">
+      <span class="step-num">3</span>
+      <span>Formula Scratchpad</span>
+    </button>
+    <button type="button" class="stage-step" data-stage="4">
+      <span class="step-num">4</span>
+      <span>Review &amp; Publish</span>
+    </button>
+  </nav>
+
+  <main id="studioShell" class="studio-shell">
+    <aside id="leftSidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="section-label">Navigation View</div>
+        <div class="nav-list">
+          <button type="button" class="nav-btn active" data-nav-view="designer">Designer Studio</button>
+          <button type="button" class="nav-btn" data-nav-view="preview">Executive Preview</button>
+          <button type="button" class="nav-btn" data-nav-view="audit">MySQL Audit Trail</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-label">Filter Widgets</div>
+        <input
+          id="navSearchInput"
+          data-state-field="nav-search"
+          type="search"
+          class="input"
+          placeholder="Search metrics or titles..."
+        />
+        <div class="filter-chips" id="categoryFilterGroup">
+          <button type="button" class="chip active" data-filter="all">All</button>
+          <button type="button" class="chip" data-filter="kpi">KPI</button>
+          <button type="button" class="chip" data-filter="bar">Charts</button>
+          <button type="button" class="chip" data-filter="table">Tables</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-label">Actions &amp; Zoom</div>
+        <button type="button" id="openWizardBtn" class="btn btn-primary btn-block">
+          + Add Widget Wizard
+        </button>
+        <div class="zoom-row">
+          <label for="zoomRange">Canvas Zoom: <span id="zoomLabel">100%</span></label>
+          <input id="zoomRange" data-state-field="ui-zoom" type="range" min="80" max="115" step="5" value="100" />
+        </div>
+      </div>
+
+      <div class="sidebar-section telemetry-box">
+        <div class="section-label">Operational Telemetry</div>
+        <div class="telemetry-row"><span>Scroll Y:</span><strong id="telScrollY">0px</strong></div>
+        <div class="telemetry-row"><span>Unsaved Widgets:</span><strong id="telDirtyCount">0</strong></div>
+        <div class="telemetry-row"><span>Outbox Queue:</span><strong id="telOutboxCount">0</strong></div>
+        <div class="telemetry-row"><span>Active Focus:</span><strong id="telFocusField">none</strong></div>
+      </div>
+    </aside>
+
+    <section id="canvasViewport" class="canvas-viewport">
+      <!-- DESIGNER VIEW -->
+      <div id="viewDesigner" class="canvas-inner">
+        <article class="stage-card" id="stageCard1" data-stage-card="1">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">Stage 1 · Data &amp; Context</span>
+              <h2>Dashboard Metadata &amp; Notes</h2>
+            </div>
+            <span class="badge" id="dirtyTitleBadge">Synced</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="dashboardTitleInput">Dashboard Title</label>
+              <input id="dashboardTitleInput" data-state-field="dashboard-title" class="input" type="text" />
+            </div>
+            <div class="field">
+              <label for="workflowNotesInput">Operational Working Notes (Unsaved Draft)</label>
+              <textarea id="workflowNotesInput" data-state-field="workflow-notes" class="input textarea" rows="2"></textarea>
+            </div>
+          </div>
+        </article>
+
+        <article class="stage-card" id="stageCard2" data-stage-card="2">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">Stage 2 · Component Layout</span>
+              <h2>Interactive Widgets (<span id="widgetCountLabel">0</span>)</h2>
+            </div>
+            <span class="hint-text">Click a widget to inspect &amp; edit</span>
+          </div>
+          <div id="widgetGrid" class="widget-grid"></div>
+        </article>
+
+        <article class="stage-card" id="stageCard3" data-stage-card="3">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">Stage 3 · Temporary Calculations</span>
+              <h2>Live KPI Formula Scratchpad</h2>
+            </div>
+            <div class="calc-output-pill">
+              Result: <strong id="formulaResultVal">0</strong>
+            </div>
+          </div>
+          <div class="form-grid three-col">
+            <div class="field">
+              <label for="formulaNameInput">Formula Name</label>
+              <input id="formulaNameInput" data-state-field="formula-name" class="input" type="text" />
+            </div>
+            <div class="field span-2">
+              <label for="formulaExprInput">Expression</label>
+              <input id="formulaExprInput" data-state-field="formula-expr" class="input mono" type="text" />
+              <div id="formulaErrorMsg" class="error-text hidden"></div>
+            </div>
+          </div>
+          <div class="form-grid four-col">
+            <div class="field">
+              <label for="varRevenueInput">revenue</label>
+              <input id="varRevenueInput" data-state-field="var-revenue" class="input" type="number" />
+            </div>
+            <div class="field">
+              <label for="varInfraInput">infraCost</label>
+              <input id="varInfraInput" data-state-field="var-infra" class="input" type="number" />
+            </div>
+            <div class="field">
+              <label for="varSupportInput">supportCost</label>
+              <input id="varSupportInput" data-state-field="var-support" class="input" type="number" />
+            </div>
+            <div class="field">
+              <label for="boostSlider">Scenario Boost: <span id="boostLabel">10%</span></label>
+              <input id="boostSlider" data-state-field="calc-boost" type="range" min="0" max="50" step="5" />
+            </div>
+          </div>
+        </article>
+
+        <article class="stage-card" id="stageCard4" data-stage-card="4">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">Stage 4 · Review &amp; Publish</span>
+              <h2>Commit Draft to Published Baseline</h2>
+            </div>
+            <button type="button" id="publishBtn" class="btn btn-success">Publish Dashboard Baseline</button>
+          </div>
+          <p id="publishSummaryText" class="muted-text"></p>
+        </article>
+      </div>
+
+      <!-- EXECUTIVE PREVIEW VIEW -->
+      <div id="viewPreview" class="canvas-inner hidden">
+        <div class="stage-card">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">Live Presentation Mode</span>
+              <h2 id="previewTitleHeading">Q4 Revenue Ops Dashboard</h2>
+            </div>
+            <div class="calc-output-pill">
+              <span id="previewFormulaName">Margin</span>: <strong id="previewFormulaVal">0</strong>
+            </div>
+          </div>
+          <div id="previewWidgetGrid" class="widget-grid"></div>
+        </div>
+      </div>
+
+      <!-- AUDIT TRAIL VIEW -->
+      <div id="viewAudit" class="canvas-inner hidden">
+        <div class="stage-card">
+          <div class="stage-card-header">
+            <div>
+              <span class="stage-kicker">MySQL Persistence Proof</span>
+              <h2>State Operations &amp; Conflict Resolution Logs</h2>
+            </div>
+            <button type="button" id="refreshAuditBtn" class="btn btn-ghost btn-sm">Refresh from MySQL</button>
+          </div>
+          <div class="audit-columns">
+            <div>
+              <h3>Recent State Operations</h3>
+              <div id="auditOpsList" class="audit-list"></div>
+            </div>
+            <div>
+              <h3>Conflict Resolution History</h3>
+              <div id="auditConflictsList" class="audit-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="inspectorPanel" class="inspector">
+      <div class="inspector-tabs">
+        <button type="button" class="tab-btn active" data-inspector-tab="config">Widget Config</button>
+        <button type="button" class="tab-btn" data-inspector-tab="state">Live State Tree</button>
+      </div>
+
+      <div id="inspectorTabConfig" class="inspector-body">
+        <div id="noWidgetSelected" class="muted-text hidden">Select a widget on the canvas to configure it.</div>
+        <div id="widgetEditorForm">
+          <div class="inspector-title-row">
+            <h3>Selected Component</h3>
+            <span id="selectedWidgetIdBadge" class="badge">w-rev-trend</span>
+          </div>
+          <div class="field">
+            <label for="widgetTitleInput">Widget Title</label>
+            <input id="widgetTitleInput" data-state-field="widget-title" class="input" type="text" />
+          </div>
+          <div class="field">
+            <label for="widgetMetricInput">Metric Label</label>
+            <input id="widgetMetricInput" data-state-field="widget-metric" class="input" type="text" />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="widgetValueInput">Value</label>
+              <input id="widgetValueInput" data-state-field="widget-value" class="input" type="text" />
+            </div>
+            <div class="field">
+              <label for="widgetDeltaInput">Delta</label>
+              <input id="widgetDeltaInput" data-state-field="widget-delta" class="input" type="text" />
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="widgetColorInput">Accent Color</label>
+              <input id="widgetColorInput" class="input color-input" type="color" />
+            </div>
+            <div class="field">
+              <label for="widgetSpanSelect">Column Span</label>
+              <select id="widgetSpanSelect" class="input">
+                <option value="1">1 Column</option>
+                <option value="2">2 Columns (Wide)</option>
+              </select>
+            </div>
+          </div>
+          <div class="inspector-actions">
+            <button type="button" id="deleteWidgetBtn" class="btn btn-danger btn-sm">Remove Widget</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="inspectorTabState" class="inspector-body hidden">
+        <div class="inspector-title-row">
+          <h3>Captured Operational State</h3>
+          <span class="badge badge-rev">Live JSON</span>
+        </div>
+        <p class="hint-text">Continuously persisted to IndexedDB &amp; synchronized to MySQL.</p>
+        <pre id="liveStateJson" class="json-viewer"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <!-- PARTIAL ACTION MODAL: 3-STEP ADD WIDGET WIZARD -->
+  <div id="wizardModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="stage-kicker">Partially Completed Action (State-Tracked)</span>
+          <h3>Add Custom Widget — Step <span id="wizStepNum">1</span> of 3</h3>
+        </div>
+        <button type="button" id="closeWizardBtn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="wizStep1" class="wiz-step">
+          <div class="field">
+            <label for="wizTitleInput">Widget Title</label>
+            <input id="wizTitleInput" data-state-field="wiz-title" class="input" type="text" placeholder="e.g. Q4 Net Retention" />
+          </div>
+          <div class="field">
+            <label for="wizTypeSelect">Visualization Type</label>
+            <select id="wizTypeSelect" class="input">
+              <option value="kpi">KPI Card</option>
+              <option value="bar">Bar Breakdown</option>
+              <option value="table">Summary Table</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="wizStep2" class="wiz-step hidden">
+          <div class="field">
+            <label for="wizMetricInput">Metric Name</label>
+            <input id="wizMetricInput" data-state-field="wiz-metric" class="input" type="text" placeholder="e.g. NRR %" />
+          </div>
+          <div class="field">
+            <label for="wizValueInput">Current Value</label>
+            <input id="wizValueInput" data-state-field="wiz-value" class="input" type="text" placeholder="e.g. 118.4%" />
+          </div>
+        </div>
+
+        <div id="wizStep3" class="wiz-step hidden">
+          <div class="form-grid">
+            <div class="field">
+              <label for="wizColorInput">Accent Color</label>
+              <input id="wizColorInput" class="input color-input" type="color" value="#2563eb" />
+            </div>
+            <div class="field">
+              <label for="wizSpanSelect">Grid Span</label>
+              <select id="wizSpanSelect" class="input">
+                <option value="1">1 Column</option>
+                <option value="2">2 Columns</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="wizBackBtn" class="btn btn-ghost">Back</button>
+        <div class="modal-footer-right">
+          <button type="button" id="wizNextBtn" class="btn btn-primary">Next Step</button>
+          <button type="button" id="wizFinishBtn" class="btn btn-success hidden">Create Widget</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFLICT RESOLUTION MODAL -->
+  <div id="conflictModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="stage-kicker conflict-kicker">Cross-Device Divergence Detected</span>
+          <h3>Resolve Conflicting Edits</h3>
+          <p id="conflictSubtitle" class="hint-text"></p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="conflictList" class="conflict-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelConflictBtn" class="btn btn-ghost">Stay Offline &amp; Keep Reviewing</button>
+        <button type="button" id="applyConflictBtn" class="btn btn-primary">Apply &amp; Sync Resolution</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
